@@ -54,5 +54,9 @@ The testbench pretends to be both the **core** and the **coherence controller**:
 | 12 | The core is stalled (`core_req_ready = 0`) while a snoop is active |
 | 13 | Delayed `wb_ack` (5 extra cycles): writeback address/data stay stable, refill waits |
 | 14 | Snoop hits the dirty victim during `F_WB`: reports M + latest data, writeback still carries it |
+| 15 | Clean (E) victim replaced: exactly one `evict_valid` pulse with the old address, no writeback |
+| 16 | Dirty (M) victim replaced: one eviction report (at `wb_ack`) and one writeback |
+| 17 | Filling an empty (I) line reports no eviction |
+| 18 | A surviving UPGRADE (same address) reports no eviction |
 
 A 20 µs timeout catches any handshake that hangs.
