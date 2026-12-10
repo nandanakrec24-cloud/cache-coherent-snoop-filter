@@ -45,6 +45,10 @@ module tb_l1_cache;
     wire [1:0]  snoop_state;
     wire [31:0] snoop_data;
 
+    // Eviction report
+    wire        evict_valid;
+    wire [15:0] evict_addr;
+
     l1_cache dut (
         .clk(clk), .rst_n(rst_n),
         .core_req_valid(core_req_valid), .core_req_write(core_req_write),
@@ -58,8 +62,20 @@ module tb_l1_cache;
         .wb_req_data(wb_req_data), .wb_ack(wb_ack),
         .snoop_valid(snoop_valid), .snoop_addr(snoop_addr),
         .snoop_invalidate(snoop_invalidate), .snoop_hit(snoop_hit),
-        .snoop_state(snoop_state), .snoop_data(snoop_data)
+        .snoop_state(snoop_state), .snoop_data(snoop_data),
+        .evict_valid(evict_valid), .evict_addr(evict_addr)
     );
+
+    // Eviction monitor: counts every cycle evict_valid is high, so a pulse
+    // that lasts longer than one cycle shows up as an extra count.
+    integer     evict_count = 0;
+    reg  [15:0] last_evict_addr = 16'h0;
+    always @(posedge clk) begin
+        if (evict_valid) begin
+            evict_count     = evict_count + 1;
+            last_evict_addr <= evict_addr;
+        end
+    end
 
     // ---------------- Fake memory + controller ----------------
     reg  [31:0] mem [0:65535];
@@ -172,7 +188,7 @@ module tb_l1_cache;
     endtask
 
     reg [31:0] rd;
-    integer    m0, w0;
+    integer    m0, w0, e0;
 
     initial begin
         $dumpfile("build/l1_cache.vcd");
@@ -330,6 +346,47 @@ module tb_l1_cache;
         expect_eq("T14 mem",      mem[16'h0054], 32'h66666666);
         expect_eq("T14 refill",   rd, 32'hA5A5005C);
         wb_delay = 0;
+
+        // 15. Clean victim: line 5 holds 0x0005 in E; a read of 0x000D
+        //     (same index) replaces it. Expect one eviction report for
+        //     0x0005 and no writeback.
+        next_fill_state = ST_E;
+        core_access(0, 16'h0005, 0, rd);
+        expect_eq("T15 setup E", dut.state_mem[5], ST_E);
+        e0 = evict_count; w0 = wb_count;
+        core_access(0, 16'h000D, 0, rd);
+        @(negedge clk);
+        expect_eq("T15 evict count", evict_count - e0, 1);
+        expect_eq("T15 evict addr",  last_evict_addr, 16'h0005);
+        expect_eq("T15 no wb",       wb_count - w0, 0);
+
+        // 16. Dirty victim: line 6 holds 0x0006 in M; a read of 0x000E
+        //     writes it back first. Expect one eviction report for 0x0006
+        //     (sent when wb_ack arrives) and exactly one writeback.
+        core_access(1, 16'h0006, 32'h77777777, rd);
+        expect_eq("T16 setup M", dut.state_mem[6], ST_M);
+        e0 = evict_count; w0 = wb_count;
+        core_access(0, 16'h000E, 0, rd);
+        @(negedge clk);
+        expect_eq("T16 evict count", evict_count - e0, 1);
+        expect_eq("T16 evict addr",  last_evict_addr, 16'h0006);
+        expect_eq("T16 wb count",    wb_count - w0, 1);
+        expect_eq("T16 mem",         mem[16'h0006], 32'h77777777);
+
+        // 17. Filling an empty (I) line evicts nothing.
+        e0 = evict_count;
+        next_fill_state = ST_S;
+        core_access(0, 16'h0007, 0, rd);
+        @(negedge clk);
+        expect_eq("T17 no evict", evict_count - e0, 0);
+
+        // 18. A surviving UPGRADE keeps the same address: no eviction.
+        expect_eq("T18 setup S", dut.state_mem[7], ST_S);
+        e0 = evict_count;
+        core_access(1, 16'h0007, 32'h88888888, rd);
+        @(negedge clk);
+        expect_eq("T18 state M",  dut.state_mem[7], ST_M);
+        expect_eq("T18 no evict", evict_count - e0, 0);
 
         if (errors == 0) begin
             $display("PASS: all l1_cache checks passed");

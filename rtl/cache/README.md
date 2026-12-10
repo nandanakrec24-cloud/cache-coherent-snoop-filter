@@ -46,6 +46,7 @@ There is no separate valid bit: state `I` means the line is empty.
 | Miss evicting an M line | Write the old line back first (`wb_req_*`), then send the miss |
 | Read snoop hit | Report state + data; M/E become S |
 | Invalidating snoop hit | Report state + data; become I |
+| A valid line is replaced by a different address | Pulse `evict_valid` with `evict_addr` = the old line's address |
 
 Internally this is a 3-state machine: **IDLE → (WB) → MISS → IDLE**.
 
@@ -59,6 +60,12 @@ Internally this is a 3-state machine: **IDLE → (WB) → MISS → IDLE**.
   (state before the snoop) and `snoop_data` are combinational, so they're valid in the same cycle.
   The state update happens on that cycle's rising edge.
 
+- **Eviction report:** `evict_valid` is a one-cycle pulse; `evict_addr` is the
+  address of the line that left. A dirty (M) victim is reported when `wb_ack`
+  arrives; a clean (E/S) victim when `fill_valid` overwrites its tag. Nothing is
+  reported when the line was already I, for a surviving UPGRADE (same address),
+  or when a line is dropped by an invalidating snoop.
+
 ## Contract with the coherence controller
 
 These rules must be followed by the controller (Charan) and integration (Talha):
@@ -70,6 +77,9 @@ These rules must be followed by the controller (Charan) and integration (Talha):
 3. Do not assert `snoop_valid` and `fill_valid` to the same cache in the same cycle.
 4. While `snoop_valid` is high, `core_req_ready` is low (the core is stalled for that cycle).
 5. When a snoop hits a line in M, the controller must take `snoop_data`. It is the only up-to-date copy.
+6. `evict_valid` means "absent from **this** cache" only. Before inserting
+   `evict_addr` into the negative snoop filter, the controller must confirm the
+   other cache does not hold it and that no fill or ownership grant for it is pending.
 
 ## Corner cases (agreed behaviour)
 
@@ -139,6 +149,6 @@ Encodings are shared through `rtl/common/mesi_defs.vh`.
 
 ## Status
 
-- Unit test: `tb/unit/tb_l1_cache.v` passes (Icarus Verilog).
+- Unit test: `tb/unit/tb_l1_cache.v` passes, 18 tests (Icarus Verilog).
 - Yosys synthesis: no latches. The "replacing memory with registers" warnings
   are expected, because 8 lines are small enough to build from flip-flops.

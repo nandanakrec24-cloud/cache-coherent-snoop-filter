@@ -52,7 +52,17 @@ module l1_cache #(
     input  wire                  snoop_invalidate, // 1 = drop the line, 0 = read snoop (M/E -> S)
     output wire                  snoop_hit,        // combinational
     output wire [1:0]            snoop_state,      // state BEFORE the snoop takes effect
-    output wire [DATA_WIDTH-1:0] snoop_data        // line data (meaningful when snoop_state == M)
+    output wire [DATA_WIDTH-1:0] snoop_data,       // line data (meaningful when snoop_state == M)
+
+    // ---------------- Eviction report (to controller / snoop filter) ----------------
+    // One-cycle pulse when a valid line leaves this cache because it was
+    // replaced by a different address. This only says "absent from THIS
+    // cache": the controller must confirm the other cache does not hold the
+    // address before inserting it into the negative snoop filter.
+    // Lines dropped by an invalidating snoop are NOT reported (the other
+    // cache is taking the line, so the address is not absent anyway).
+    output reg                   evict_valid,
+    output reg  [ADDR_WIDTH-1:0] evict_addr
 );
 
     localparam INDEX_BITS = $clog2(NUM_LINES);
@@ -114,6 +124,8 @@ module l1_cache #(
             r_type          <= REQ_READ;
             wb_req_addr     <= {ADDR_WIDTH{1'b0}};
             wb_req_data     <= {DATA_WIDTH{1'b0}};
+            evict_valid     <= 1'b0;
+            evict_addr      <= {ADDR_WIDTH{1'b0}};
             for (i = 0; i < NUM_LINES; i = i + 1) begin
                 state_mem[i] <= ST_I;
                 tag_mem[i]   <= {TAG_BITS{1'b0}};
@@ -121,6 +133,7 @@ module l1_cache #(
             end
         end else begin
             core_resp_valid <= 1'b0;
+            evict_valid     <= 1'b0;   // default: one-cycle pulse
 
             // ---- 1. Snoop state update ----
             // Written first so that FSM updates below (later in the block) win
@@ -176,11 +189,24 @@ module l1_cache #(
                     if (wb_ack) begin
                         state_mem[r_index] <= ST_I;   // memory now holds the data
                         fsm                <= F_MISS;
+                        // Dirty victim leaves here: its data is safe in memory.
+                        // wb_req_addr already holds {victim tag, index}.
+                        evict_valid        <= 1'b1;
+                        evict_addr         <= wb_req_addr;
                     end
                 end
 
                 F_MISS: begin
                     if (fill_valid) begin
+                        // Clean victim (E/S) leaves here, when its tag is
+                        // overwritten. Not reported if the line was already I
+                        // (empty, or already written back / snooped away), or
+                        // if it holds the same address (a surviving UPGRADE).
+                        if (state_mem[r_index] != ST_I && tag_mem[r_index] != r_tag) begin
+                            evict_valid <= 1'b1;
+                            evict_addr  <= {tag_mem[r_index], r_index};
+                        end
+
                         tag_mem[r_index] <= r_tag;
 
                         // UPGRADE keeps our own copy if it survived; if a snoop
