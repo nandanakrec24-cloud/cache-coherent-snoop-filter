@@ -93,17 +93,15 @@ module ccms_core #(
     wire                  ctrl_mem_resp_valid;
     wire [DATA_WIDTH-1:0] ctrl_mem_resp_rdata;
 
-    // ---------------- Filter insert hook (Pranshu) ----------------
-    // TODO(Pranshu): replace this tie-off with the filter-insert logic.
-    // Rule: an address may be inserted only when it has left one cache
-    // (cX_evict_valid) AND the other cache does not hold it AND no fill or
-    // ownership grant for it is pending. Until then nothing is inserted:
-    // the system stays coherent, but the filter never skips a snoop.
-    wire                  known_absent_insert_valid = 1'b0;
-    wire [ADDR_WIDTH-1:0] known_absent_insert_addr  = {ADDR_WIDTH{1'b0}};
-
+    // The controller serializes fills. In an idle cycle its snoop read ports
+    // are free to check the evicted address in both L1s. A concurrent miss
+    // removal takes priority in the filter. Losing a candidate is safe.
     wire ctrl_busy;
-
+    wire [ADDR_WIDTH-1:0] known_absent_insert_addr =
+        c0_evict_valid ? c0_evict_addr : c1_evict_addr;
+    wire probe_eviction = FILTER_ENTRIES != 0 && !ctrl_busy &&
+                          (c0_evict_valid || c1_evict_valid);
+    wire known_absent_insert_valid = probe_eviction && !c0_snoop_hit && !c1_snoop_hit;
     // ---------------- L1 cache 0 ----------------
     l1_cache #(.ADDR_WIDTH(ADDR_WIDTH), .DATA_WIDTH(DATA_WIDTH)) u_l1_0 (
         .clk(clk), .rst_n(rst_n),
@@ -116,7 +114,7 @@ module ccms_core #(
         .fill_data(c0_fill_data),       .fill_state(c0_fill_state),
         .wb_req_valid(c0_wb_valid), .wb_req_addr(c0_wb_addr),
         .wb_req_data(c0_wb_data),   .wb_ack(c0_wb_ack),
-        .snoop_valid(c0_snoop_valid), .snoop_addr(c0_snoop_addr),
+        .snoop_valid(c0_snoop_valid), .snoop_addr(probe_eviction ? known_absent_insert_addr : c0_snoop_addr),
         .snoop_invalidate(c0_snoop_inv), .snoop_hit(c0_snoop_hit),
         .snoop_state(c0_snoop_state),    .snoop_data(c0_snoop_data),
         .evict_valid(c0_evict_valid), .evict_addr(c0_evict_addr)
@@ -134,7 +132,7 @@ module ccms_core #(
         .fill_data(c1_fill_data),       .fill_state(c1_fill_state),
         .wb_req_valid(c1_wb_valid), .wb_req_addr(c1_wb_addr),
         .wb_req_data(c1_wb_data),   .wb_ack(c1_wb_ack),
-        .snoop_valid(c1_snoop_valid), .snoop_addr(c1_snoop_addr),
+        .snoop_valid(c1_snoop_valid), .snoop_addr(probe_eviction ? known_absent_insert_addr : c1_snoop_addr),
         .snoop_invalidate(c1_snoop_inv), .snoop_hit(c1_snoop_hit),
         .snoop_state(c1_snoop_state),    .snoop_data(c1_snoop_data),
         .evict_valid(c1_evict_valid), .evict_addr(c1_evict_addr)

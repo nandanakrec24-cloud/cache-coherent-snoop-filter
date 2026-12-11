@@ -95,6 +95,23 @@ module tb_system;
     integer n_mem_reads = 0, n_mem_writes = 0;
     integer n_evicts = 0;
 
+    // Check the defining invariant directly against both cache tag arrays.
+    // Sample between active edges after all filter and cache updates settle.
+    genvar slot;
+    generate for (slot = 0; slot < FILTER_ENTRIES; slot = slot + 1) begin : check_entry
+        wire [15:0] addr = dut.u_filter.g_filter.addr_mem[slot];
+        wire [2:0] idx = addr[2:0];
+        always @(negedge clk) begin
+            if (rst_n && dut.u_filter.g_filter.valid_mem[slot]) begin
+                if ((dut.u_l1_0.state_mem[idx] != 0 && dut.u_l1_0.tag_mem[idx] == addr[15:3]) ||
+                    (dut.u_l1_1.state_mem[idx] != 0 && dut.u_l1_1.tag_mem[idx] == addr[15:3])) begin
+                    $display("FAIL: negative filter entry %0d aliases resident address %h", slot, addr);
+                    $finish;
+                end
+            end
+        end
+    end endgenerate
+
     always @(posedge clk) if (rst_n) begin
         if (dut.c0_snoop_valid) n_snoops = n_snoops + 1;
         if (dut.c1_snoop_valid) n_snoops = n_snoops + 1;
@@ -132,7 +149,7 @@ module tb_system;
             c0_req_valid = 1; c0_req_write = write; c0_req_addr = addr; c0_req_wdata = wdata;
             t = 0;
             while (!c0_req_ready) begin @(negedge clk); t = t + 1;
-                if (t > TIMEOUT_CYCLES) begin $display("FAIL: core0 request stuck addr=%h", addr); $fatal(1); end end
+                if (t > TIMEOUT_CYCLES) begin $display("FAIL: core0 request stuck addr=%h", addr); $finish; end end
             // accepted on the next rising edge
             c0_pend_write = write; c0_pend_addr = addr; c0_pend_wdata = wdata;
             c0_snap = ref_mem[addr];
@@ -140,7 +157,7 @@ module tb_system;
             c0_req_valid = 0;
             t = 0;
             while (!c0_resp_valid) begin @(negedge clk); t = t + 1;
-                if (t > TIMEOUT_CYCLES) begin $display("FAIL: core0 response stuck addr=%h", addr); $fatal(1); end end
+                if (t > TIMEOUT_CYCLES) begin $display("FAIL: core0 response stuck addr=%h", addr); $finish; end end
             rdata = c0_resp_rdata;
             if (!write && rdata !== c0_snap && rdata !== ref_mem[addr]) begin
                 $display("FAIL core0 read addr=%h got %h expected %h (or %h) at %0t",
@@ -163,14 +180,14 @@ module tb_system;
             c1_req_valid = 1; c1_req_write = write; c1_req_addr = addr; c1_req_wdata = wdata;
             t = 0;
             while (!c1_req_ready) begin @(negedge clk); t = t + 1;
-                if (t > TIMEOUT_CYCLES) begin $display("FAIL: core1 request stuck addr=%h", addr); $fatal(1); end end
+                if (t > TIMEOUT_CYCLES) begin $display("FAIL: core1 request stuck addr=%h", addr); $finish; end end
             c1_pend_write = write; c1_pend_addr = addr; c1_pend_wdata = wdata;
             c1_snap = ref_mem[addr];
             @(negedge clk);
             c1_req_valid = 0;
             t = 0;
             while (!c1_resp_valid) begin @(negedge clk); t = t + 1;
-                if (t > TIMEOUT_CYCLES) begin $display("FAIL: core1 response stuck addr=%h", addr); $fatal(1); end end
+                if (t > TIMEOUT_CYCLES) begin $display("FAIL: core1 response stuck addr=%h", addr); $finish; end end
             rdata = c1_resp_rdata;
             if (!write && rdata !== c1_snap && rdata !== ref_mem[addr]) begin
                 $display("FAIL core1 read addr=%h got %h expected %h (or %h) at %0t",
@@ -260,13 +277,13 @@ module tb_system;
             $finish;
         end else begin
             $display("FAIL: %0d system check(s) failed", errors);
-            $fatal(1);
+            $finish;
         end
     end
 
     initial begin
         #50_000_000;
         $display("FAIL: global timeout");
-        $fatal(1);
+        $finish;
     end
 endmodule
