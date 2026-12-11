@@ -20,16 +20,13 @@ synthesis and layout.
 | `DATA_WIDTH` | 32 | |
 | `FILTER_ENTRIES` | 4 | Build 0 (bypass), 4 and 16 for the energy sweep |
 
-## Filter insert hook (open)
-Both L1s' eviction reports are wired up as `c0_evict_*` / `c1_evict_*`.
-`known_absent_insert_valid` is tied to 0 until the insert logic is added, so the
-filter never skips a snoop yet. The system is still fully coherent.
+## Filter insert hook
 
-Rule for the insert logic: insert an address only if it left one cache, the
-other cache does not hold it, and no fill or ownership grant for it is pending.
+After a reported replacement, the idle controller lends the L1 snoop lookup ports
+to the filter for one cycle. Both caches must report the candidate absent.
+Simultaneous candidates favor core 0. The filter prioritizes removal when a
+miss is selected. Busy cycles drop candidates. A dropped candidate costs an
+opportunity to skip a snoop.
 
-## Status
-- Compiles cleanly with Icarus Verilog; passes `tb/system/tb_system.v` at 0, 4, 16 entries.
-- Yosys generic synthesis: 0 problems, no latches.
-  Generic cell counts: 8,900 (0 entries), 9,618 (4), 11,236 (16). These are
-  technology-independent counts, not SKY130/Cadence area.
+Run the regression and the implementation flow from the project root as
+described in [the Cadence guide](../../cadence/README.md).

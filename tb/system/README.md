@@ -34,15 +34,11 @@ vvp build/tb_system.vvp
 Options: `+ops=N`, `+seed=N`, `+vcd` (writes `build/tb_system.vcd` for power analysis).
 Change `FILTER_ENTRIES` to 0 or 16 for the other sizes.
 
-## Results (seed 1, 400 ops/core)
+## Historical baseline before filter integration (seed 1, 400 ops/core)
 | Filter entries | Result | Misses | Snoops | Skipped | Mem reads | Mem writes | Evictions | Cycles |
 |---:|---|---:|---:|---:|---:|---:|---:|---:|
 | 0 | PASS | 620 | 620 | 0 | 470 | 230 | 392 | 4788 |
 | 4 | PASS | 620 | 620 | 0 | 470 | 230 | 392 | 4788 |
 | 16 | PASS | 620 | 620 | 0 | 470 | 230 | 392 | 4788 |
 
-`skipped` is 0 at every size because no inserts happen yet (see `rtl/top/README.md`).
-Once the insert logic is added, `skipped` should rise with filter size.
-
-Also passed with seeds 2–11 at 1,000 ops/core. A deliberately broken L1 (ignoring
-invalidations) is caught within the first ~100 cycles.
+These results were recorded with the insert hook tied low. For the current RTL, run bash cadence/simulate.sh from the project root and use its newly generated logs.

@@ -1,0 +1,6 @@
+STATS filter=0 reads=478 writes=322 misses=620 snoops=620 skipped=0 mem_reads=470 mem_writes=230 evictions=392 cycles=4788
+PASS: system test passed (FILTER_ENTRIES=0)
+STATS filter=4 reads=478 writes=322 misses=620 snoops=584 skipped=36 mem_reads=470 mem_writes=230 evictions=392 cycles=4752
+PASS: system test passed (FILTER_ENTRIES=4)
+STATS filter=16 reads=478 writes=322 misses=620 snoops=567 skipped=53 mem_reads=470 mem_writes=230 evictions=392 cycles=4736
+PASS: system test passed (FILTER_ENTRIES=16)

@@ -1,0 +1,31 @@
+# Cache-coherent snoop filter
+
+A two-core MESI-coherent memory subsystem with private L1 caches and a parameterized negative snoop filter. The filter records addresses known to be absent from both caches so the controller can skip unnecessary peer snoops. The four-entry design was synthesized and routed in Nangate45 using Cadence RTL Compiler and Encounter.
+
+## Simulation
+
+The same seed and 400 accesses per core were used for each configuration. The system test checks returned data against a reference memory and checks each valid filter entry against both caches.
+
+| Filter entries | Accepted misses | Peer snoops | Snoops skipped | Cycles | Result |
+|---:|---:|---:|---:|---:|---|
+| 0 | 620 | 620 | 0 | 4,788 | Pass |
+| 4 | 620 | 584 | 36 | 4,752 | Pass |
+| 16 | 620 | 567 | 53 | 4,736 | Pass |
+
+The four-entry filter reduced peer snoops by 5.8% on this workload. [Simulation output](results/nangate45/simulation.txt)
+
+## Four-entry physical implementation
+
+| Metric | Result |
+|---|---:|
+| Mapped standard cells | 5,533 |
+| Target clock | 10 ns (100 MHz) |
+| Typical-corner post-route setup worst slack | +6.392 ns |
+| Typical-corner post-route hold worst slack | 0.000 ns at report precision |
+| Setup / hold violating paths | 0 / 0 |
+| Encounter geometry violations | 0 |
+| Encounter connectivity problems | 0 |
+
+[Download the final GDSII layout](results/nangate45/ccms_core.gds) and open the top cell `ccms_core`. Encounter merged the Nangate Open Cell Library cell layouts into this file. Copyright (C) 2004-2011, Nangate Inc. All rights reserved. [Library license](results/nangate45/Nangate-LICENSE.txt). The checked-in DEF contains the placement and routing. Timing uses the project I/O budgets with unspecified external input drivers and output loads. The reported checks cover Encounter geometry and connectivity. Independent LVS, foundry signoff, and post-layout energy measurements remain unverified.
+
+[Cadence run instructions](cadence/README.md) · [Routed DEF and reports](results/nangate45/)
