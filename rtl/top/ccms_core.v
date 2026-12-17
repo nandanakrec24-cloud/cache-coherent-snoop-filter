@@ -93,15 +93,39 @@ module ccms_core #(
     wire                  ctrl_mem_resp_valid;
     wire [DATA_WIDTH-1:0] ctrl_mem_resp_rdata;
 
-    // The controller serializes fills. In an idle cycle its snoop read ports
-    // are free to check the evicted address in both L1s. A concurrent miss
-    // removal takes priority in the filter. Losing a candidate is safe.
+    // ---------------- Filter insertion ----------------
+    // An evicted address is a candidate for the negative filter. It is
+    // inserted only in a cycle where:
+    //   * the controller is idle (no fill or ownership grant in flight), and
+    //   * no miss is being accepted (no filter removal this cycle), and
+    //   * a probe of BOTH L1s on the snoop lookup ports finds it absent.
+    // In that cycle the controller drives no snoop, so the lookup ports are
+    // free to borrow. A candidate that cannot be probed right away (usually
+    // because the evicting cache's own refill is accepted in the same cycle)
+    // waits in a one-entry pending register and is retried on the next free
+    // cycle. A newer eviction replaces an older waiting one; dropping a
+    // candidate only loses an opportunity, never correctness.
     wire ctrl_busy;
-    wire [ADDR_WIDTH-1:0] known_absent_insert_addr =
-        c0_evict_valid ? c0_evict_addr : c1_evict_addr;
-    wire probe_eviction = FILTER_ENTRIES != 0 && !ctrl_busy &&
-                          (c0_evict_valid || c1_evict_valid);
+    wire                  new_cand      = c0_evict_valid || c1_evict_valid;
+    wire [ADDR_WIDTH-1:0] new_cand_addr = c0_evict_valid ? c0_evict_addr : c1_evict_addr;
+    reg                   pend_valid;
+    reg  [ADDR_WIDTH-1:0] pend_addr;
+    wire                  cand_valid    = new_cand || pend_valid;
+    wire [ADDR_WIDTH-1:0] known_absent_insert_addr = new_cand ? new_cand_addr : pend_addr;
+    wire probe_eviction = FILTER_ENTRIES != 0 && cand_valid && !ctrl_busy && !filter_remove_valid;
     wire known_absent_insert_valid = probe_eviction && !c0_snoop_hit && !c1_snoop_hit;
+
+    always @(posedge clk or negedge rst_n) begin
+        if (!rst_n) begin
+            pend_valid <= 1'b0;
+            pend_addr  <= {ADDR_WIDTH{1'b0}};
+        end else if (probe_eviction) begin
+            pend_valid <= 1'b0;                 // resolved: inserted, or found resident
+        end else if (new_cand) begin
+            pend_valid <= (FILTER_ENTRIES != 0);
+            pend_addr  <= new_cand_addr;        // keep it for the next free cycle
+        end
+    end
     // ---------------- L1 cache 0 ----------------
     l1_cache #(.ADDR_WIDTH(ADDR_WIDTH), .DATA_WIDTH(DATA_WIDTH)) u_l1_0 (
         .clk(clk), .rst_n(rst_n),
