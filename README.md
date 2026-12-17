@@ -9,10 +9,12 @@ The same seed and 400 accesses per core were used for each configuration. The sy
 | Filter entries | Accepted misses | Peer snoops | Snoops skipped | Cycles | Result |
 |---:|---:|---:|---:|---:|---|
 | 0 | 620 | 620 | 0 | 4,788 | Pass |
-| 4 | 620 | 584 | 36 | 4,752 | Pass |
-| 16 | 620 | 567 | 53 | 4,736 | Pass |
+| 4 | 619 | 549 | 70 | 4,715 | Pass |
+| 16 | 619 | 470 | 149 | 4,639 | Pass |
 
-The four-entry filter reduced peer snoops by 5.8% on this workload. [Simulation output](results/nangate45/simulation.txt)
+The four-entry filter reduced peer snoops by 11.5% and the sixteen-entry filter by 24.2% on this workload. These numbers include the pending-candidate register added to the filter insertion logic on 17 Dec; the physical implementation below was run on the RTL before that change and must be rerun.
+
+Snoop reduction across filter sizes (0, 2, 4, 8, 16) and five workloads, 5 seeds each: [sweep summary](results/sweep/summary.md) · [per-run data](results/sweep/filter_sweep.csv). Reproduce with `python3 scripts/filter_sweep.py`.
 
 ## Four-entry physical implementation
 

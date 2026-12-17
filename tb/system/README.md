@@ -31,7 +31,25 @@ iverilog -g2012 -I rtl/common -P tb_system.FILTER_ENTRIES=4 \
   rtl/memory/main_memory_model.v
 vvp build/tb_system.vvp
 ```
-Options: `+ops=N`, `+seed=N`, `+vcd` (writes `build/tb_system.vcd` for power analysis).
+Options: `+ops=N`, `+seed=N`, `+vcd` (writes `build/tb_system.vcd` for power analysis),
+`+shared=P` and `+ws=N` (mixed workload, below).
+
+## Workloads
+- **Default** (no `+shared`): half the accesses go to a hot set 0–3 both cores
+  share, the rest anywhere in 0–31.
+- **Mixed** (`+shared=P +ws=N`): P% of accesses go to the shared hot set 0–3;
+  the rest go to the core's own private working set of N addresses (core 0 from
+  64, core 1 from 128). With N above the 8 cache lines, private data is evicted
+  and re-fetched: the misses a negative filter can skip.
+
+## Output lines
+- `RUN …`: counters for the workload phase only (before the final sweep):
+  misses, `eligible` (READ/RDX misses a filter hit could skip), snoops, skipped,
+  `inserts` (addresses written into the filter), evictions, memory traffic, cycles.
+  `scripts/filter_sweep.py` parses this line.
+- `STATS …`: the same counters including the final sweep (kept for comparison
+  with earlier results).
+- `PASS` / `FAIL`.
 Change `FILTER_ENTRIES` to 0 or 16 for the other sizes.
 
 ## Historical baseline before filter integration (seed 1, 400 ops/core)

@@ -20,13 +20,25 @@ synthesis and layout.
 | `DATA_WIDTH` | 32 | |
 | `FILTER_ENTRIES` | 4 | Build 0 (bypass), 4 and 16 for the energy sweep |
 
-## Filter insert hook
+## Filter insertion
 
-After a reported replacement, the idle controller lends the L1 snoop lookup ports
-to the filter for one cycle. Both caches must report the candidate absent.
-Simultaneous candidates favor core 0. The filter prioritizes removal when a
-miss is selected. Busy cycles drop candidates. A dropped candidate costs an
-opportunity to skip a snoop.
+Each L1 reports evicted addresses (`evict_valid` / `evict_addr`). An evicted
+address is inserted into the negative filter only in a cycle where:
+
+1. the controller is idle (no fill or ownership grant in flight),
+2. no miss is being accepted (the filter would give that removal priority), and
+3. a probe of **both** L1s, through their snoop lookup ports, finds it absent.
+
+The controller drives no snoop in such a cycle, so the lookup ports are free to
+borrow. A candidate that cannot be probed at once (usually because the evicting
+cache's own refill is accepted in that same cycle) waits in a one-entry pending
+register and is retried on the next free cycle; a newer eviction replaces an
+older waiting one. Dropping a candidate only loses an opportunity, never
+correctness. With FILTER_ENTRIES = 0 nothing is probed or held.
+
+The pending register raised the snoops skipped on the seed-1 system test from
+36 to 70 (4 entries) and from 53 to 149 (16 entries). See
+`results/sweep/summary.md` for the full sweep.
 
 Run the regression and the implementation flow from the project root as
 described in [the Cadence guide](../../cadence/README.md).

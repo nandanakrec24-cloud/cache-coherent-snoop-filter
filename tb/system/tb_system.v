@@ -25,7 +25,8 @@
 // -----------------------------------------------------------------------------
 module tb_system;
     parameter FILTER_ENTRIES = 4;
-    parameter POOL           = 32;    // addresses 0..POOL-1 (4 tags x 8 lines)
+    parameter POOL           = 32;    // default workload: addresses 0..POOL-1 (4 tags x 8 lines)
+    parameter REF_DEPTH      = 256;   // reference model covers the whole memory model
 
     reg clk = 1'b0;
     reg rst_n = 1'b0;
@@ -70,10 +71,10 @@ module tb_system;
     );
 
     // ---------------- Reference model ----------------
-    reg [31:0] ref_mem [0:POOL-1];
+    reg [31:0] ref_mem [0:REF_DEPTH-1];
     integer errors = 0;
     integer k;
-    initial for (k = 0; k < POOL; k = k + 1) ref_mem[k] = 32'h0;  // memory model starts at 0
+    initial for (k = 0; k < REF_DEPTH; k = k + 1) ref_mem[k] = 32'h0;  // memory model starts at 0
 
     // Writes update the reference when they complete.
     // (Both cores never complete writes to the same address in one cycle,
@@ -94,6 +95,8 @@ module tb_system;
     integer n_misses = 0;            // transactions accepted by the controller
     integer n_mem_reads = 0, n_mem_writes = 0;
     integer n_evicts = 0;
+    integer n_eligible = 0;          // READ/RDX misses: the ones a filter hit could skip
+    integer n_inserts = 0;           // addresses written into the filter
 
     // Check the defining invariant directly against both cache tag arrays.
     // Sample between active edges after all filter and cache updates settle.
@@ -117,6 +120,8 @@ module tb_system;
         if (dut.c1_snoop_valid) n_snoops = n_snoops + 1;
         if (dut.c0_evict_valid) n_evicts = n_evicts + 1;
         if (dut.c1_evict_valid) n_evicts = n_evicts + 1;
+        // The filter gives removal priority, so an insert counts only without one.
+        if (dut.known_absent_insert_valid && !dut.filter_remove_valid) n_inserts = n_inserts + 1;
         if (mem_req_valid && mem_req_ready) begin
             if (mem_req_write) n_mem_writes = n_mem_writes + 1;
             else               n_mem_reads  = n_mem_reads  + 1;
@@ -126,6 +131,7 @@ module tb_system;
         if (dut.u_ctrl.state == 4'd0 && dut.u_ctrl.selected_miss &&
             !dut.c0_wb_valid && !dut.c1_wb_valid) begin
             n_misses = n_misses + 1;
+            if (dut.u_ctrl.selected_type != 2'b10) n_eligible = n_eligible + 1;
             if (dut.u_ctrl.selected_type != 2'b10 && dut.filter_hit)
                 n_skipped = n_skipped + 1;
         end
@@ -199,13 +205,31 @@ module tb_system;
         end
     endtask
 
-    // Address picker: half the accesses go to a small "hot" shared set
-    // (lines both cores fight over), the rest are spread over the pool.
+    // ---------------- Workload ----------------
+    // Default (no +shared): half the accesses go to a hot set 0..3 that both
+    // cores fight over, the rest anywhere in 0..POOL-1. This is the workload
+    // behind the published baseline numbers.
+    //
+    // Mixed workload (+shared=P, +ws=N): P% of accesses go to the shared hot
+    // set 0..3; the rest go to the core's PRIVATE working set of N addresses
+    // (core 0: 64.., core 1: 128..). With N > 8 lines, private data keeps
+    // being evicted and re-fetched: exactly the misses a negative filter can
+    // skip, because the other core never holds those addresses.
+    integer shared_pct = -1;         // -1 = default workload
+    integer ws = 16;
+
     function [15:0] pick_addr;
         input integer r;
+        input integer core;
         begin
-            if (r[0]) pick_addr = (r >> 1) % 4;          // hot: 0..3
-            else      pick_addr = (r >> 1) % POOL;       // anywhere
+            if (shared_pct < 0) begin
+                if (r[0]) pick_addr = (r >> 1) % 4;          // hot: 0..3
+                else      pick_addr = (r >> 1) % POOL;       // anywhere
+            end else if ((r % 100) < shared_pct) begin
+                pick_addr = (r / 128) % 4;                   // shared hot set
+            end else begin
+                pick_addr = (core ? 128 : 64) + (r / 128) % ws;  // private set
+            end
         end
     endfunction
 
@@ -216,6 +240,11 @@ module tb_system;
     initial begin
         if ($value$plusargs("ops=%d", ops))   ;
         if ($value$plusargs("seed=%d", seed)) ;
+        if ($value$plusargs("shared=%d", shared_pct)) ;
+        if ($value$plusargs("ws=%d", ws)) ;
+        if (shared_pct > 100 || ws < 1 || ws > 64) begin
+            $display("FAIL: +shared must be 0..100 and +ws 1..64"); $finish;
+        end
         if ($test$plusargs("vcd")) begin
             $dumpfile("build/tb_system.vcd");
             $dumpvars(0, tb_system);
@@ -232,10 +261,10 @@ module tb_system;
                     r0 = $random(s0) & 32'h7fffffff;
                     if (r0 % 10 < 4) begin                       // 40% writes
                         n_writes = n_writes + 1;
-                        core0_access(1, pick_addr(r0 >> 4), {16'hC000, i0[15:0]}, rd0);
+                        core0_access(1, pick_addr(r0 >> 4, 0), {16'hC000, i0[15:0]}, rd0);
                     end else begin
                         n_reads = n_reads + 1;
-                        core0_access(0, pick_addr(r0 >> 4), 32'h0, rd0);
+                        core0_access(0, pick_addr(r0 >> 4, 0), 32'h0, rd0);
                     end
                 end
                 done0 = 1;
@@ -245,27 +274,38 @@ module tb_system;
                     r1 = $random(s1) & 32'h7fffffff;
                     if (r1 % 10 < 4) begin
                         n_writes = n_writes + 1;
-                        core1_access(1, pick_addr(r1 >> 4), {16'hC001, i1[15:0]}, rd1);
+                        core1_access(1, pick_addr(r1 >> 4, 1), {16'hC001, i1[15:0]}, rd1);
                     end else begin
                         n_reads = n_reads + 1;
-                        core1_access(0, pick_addr(r1 >> 4), 32'h0, rd1);
+                        core1_access(0, pick_addr(r1 >> 4, 1), 32'h0, rd1);
                     end
                 end
                 done1 = 1;
             end
         join
 
+        // Workload-phase counters (before the final sweep adds its own traffic).
+        // One line per run, easy to parse for the filter-size sweep.
+        $display("RUN filter=%0d shared=%0d ws=%0d seed=%0d ops=%0d misses=%0d eligible=%0d snoops=%0d skipped=%0d inserts=%0d evictions=%0d mem_reads=%0d mem_writes=%0d cycles=%0d",
+                 FILTER_ENTRIES, shared_pct, ws, seed, ops, n_misses, n_eligible, n_snoops,
+                 n_skipped, n_inserts, n_evicts, n_mem_reads, n_mem_writes, $time/10);
+
         // ---- Final strict sweep: one access at a time, both cores ----
-        for (k = 0; k < POOL; k = k + 1) begin
-            core0_access(0, k[15:0], 32'h0, rd0);
-            if (rd0 !== ref_mem[k]) begin
-                $display("FAIL final core0 addr=%0d got %h expected %h", k, rd0, ref_mem[k]);
-                errors = errors + 1;
-            end
-            core1_access(0, k[15:0], 32'h0, rd1);
-            if (rd1 !== ref_mem[k]) begin
-                $display("FAIL final core1 addr=%0d got %h expected %h", k, rd1, ref_mem[k]);
-                errors = errors + 1;
+        // Default workload: addresses 0..POOL-1. Mixed workload: the shared
+        // set plus both private working sets.
+        for (k = 0; k < REF_DEPTH; k = k + 1) begin
+            if ((shared_pct < 0) ? (k < POOL)
+                                 : (k < 4 || (k >= 64 && k < 64 + ws) || (k >= 128 && k < 128 + ws))) begin
+                core0_access(0, k[15:0], 32'h0, rd0);
+                if (rd0 !== ref_mem[k]) begin
+                    $display("FAIL final core0 addr=%0d got %h expected %h", k, rd0, ref_mem[k]);
+                    errors = errors + 1;
+                end
+                core1_access(0, k[15:0], 32'h0, rd1);
+                if (rd1 !== ref_mem[k]) begin
+                    $display("FAIL final core1 addr=%0d got %h expected %h", k, rd1, ref_mem[k]);
+                    errors = errors + 1;
+                end
             end
         end
 
