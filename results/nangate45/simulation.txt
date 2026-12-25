@@ -1,6 +1,12 @@
-STATS filter=0 reads=478 writes=322 misses=620 snoops=620 skipped=0 mem_reads=470 mem_writes=230 evictions=392 cycles=4788
+RUN filter=0 shared=10 ws=16 seed=1 ops=1000 misses=1163 eligible=1162 snoops=1163 skipped=0 inserts=0 evictions=1133 mem_reads=1152 mem_writes=607 cycles=10864
 PASS: system test passed (FILTER_ENTRIES=0)
-STATS filter=4 reads=478 writes=322 misses=620 snoops=584 skipped=36 mem_reads=470 mem_writes=230 evictions=392 cycles=4752
+RUN filter=0 shared=-1 ws=16 seed=1 ops=1000 misses=1378 eligible=1287 snoops=1378 skipped=0 inserts=0 evictions=861 mem_reads=1009 mem_writes=542 cycles=10324
+PASS: system test passed (FILTER_ENTRIES=0)
+RUN filter=4 shared=10 ws=16 seed=1 ops=1000 misses=1163 eligible=1162 snoops=953 skipped=210 inserts=587 evictions=1133 mem_reads=1151 mem_writes=607 cycles=10655
 PASS: system test passed (FILTER_ENTRIES=4)
-STATS filter=16 reads=478 writes=322 misses=620 snoops=567 skipped=53 mem_reads=470 mem_writes=230 evictions=392 cycles=4736
+RUN filter=4 shared=-1 ws=16 seed=1 ops=1000 misses=1376 eligible=1286 snoops=1217 skipped=159 inserts=382 evictions=860 mem_reads=1008 mem_writes=542 cycles=10162
+PASS: system test passed (FILTER_ENTRIES=4)
+RUN filter=16 shared=10 ws=16 seed=1 ops=1000 misses=1161 eligible=1161 snoops=657 skipped=504 inserts=581 evictions=1125 mem_reads=1151 mem_writes=606 cycles=10379
+PASS: system test passed (FILTER_ENTRIES=16)
+RUN filter=16 shared=-1 ws=16 seed=1 ops=1000 misses=1376 eligible=1286 snoops=1052 skipped=324 inserts=381 evictions=860 mem_reads=1008 mem_writes=542 cycles=10005
 PASS: system test passed (FILTER_ENTRIES=16)

@@ -54,7 +54,7 @@ for n in 0 4 16; do
         iverilog -g2012 -I rtl/common -s tb_system -o build/sys.vvp "${sources[@]}"
         simulate=(vvp build/sys.vvp)
     else
-        simulate=(irun -sv +incdir+rtl/common -top tb_system "${sources[@]}")
+        simulate=(irun -sv -access +r +incdir+rtl/common -top tb_system "${sources[@]}")
     fi
     for workload in shared10 baseline; do
         args=(+ops=1000 +seed=1 +vcd)
@@ -62,6 +62,10 @@ for n in 0 4 16; do
         log="$out/$workload.log"
         "${simulate[@]}" "${args[@]}" > "$log" 2>&1
         grep '^PASS:' "$log"
+        if grep -q DVEXACC "$log"; then
+            echo "Incomplete VCD from Incisive. See $log" >&2
+            exit 1
+        fi
         grep "^RUN filter=$n " "$log"
         cycles=$(sed -n 's/^RUN .* cycles=\([0-9]*\).*/\1/p' "$log")
         test -n "$cycles"
@@ -83,7 +87,8 @@ for n in 0 4 16; do
         ' build/tb_system.vcd > "$out/$workload.vcd"
         if test -s "$out/routed.enc"; then
             export WORKLOAD="$workload"
-            encounter -nowin -init cadence/power.tcl -log "$out/$workload.power.log" > "$workload.stdout" 2>&1 || echo "Check $workload.stdout"
+            encounter -nowin -init "$root/cadence/power.tcl" -log "$out/$workload.power.log" > "$workload.stdout" 2>&1 || echo "Check $workload.stdout"
+            grep -i 'annotation coverage' "$workload.stdout" || echo "Review activity mapping in $workload.stdout"
         fi
     done
 done

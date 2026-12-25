@@ -1,0 +1,4 @@
+RUN filter=4 shared=10 ws=16 seed=1 ops=1000 misses=1163 eligible=1162 snoops=953 skipped=210 inserts=587 evictions=1133 mem_reads=1151 mem_writes=607 cycles=10655
+PASS: system test passed (FILTER_ENTRIES=4)
+RUN filter=4 shared=-1 ws=16 seed=1 ops=1000 misses=1376 eligible=1286 snoops=1217 skipped=159 inserts=382 evictions=860 mem_reads=1008 mem_writes=542 cycles=10162
+PASS: system test passed (FILTER_ENTRIES=4)

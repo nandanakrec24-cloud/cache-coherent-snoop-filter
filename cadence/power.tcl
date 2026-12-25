@@ -5,7 +5,7 @@ if {[catch {
     extractRC
     set prefix [file normalize [file join build cadence $env(WORKLOAD)]]
     read_activity_file -format VCD -scope tb_system/dut -report_missing_nets true $prefix.vcd
-    report_power > $prefix.power.rpt
+    report_power -outfile $prefix.power.rpt
 } reason]} {
     puts stderr $reason
     exit 1
