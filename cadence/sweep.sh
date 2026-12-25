@@ -3,11 +3,25 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 root=$PWD
 mkdir -p build
-run=$(mktemp -d "$root/build/sweep.XXXXXX")
+if [ "$#" -eq 0 ]; then
+    run=$(mktemp -d "$root/build/sweep.XXXXXX")
+elif [ "$#" -eq 1 ] && [[ $1 =~ ^sweep\.[[:alnum:]]{6}$ ]] && [ -d "$root/build/$1" ]; then
+    run="$root/build/$1"
+else
+    echo "Usage: bash cadence/sweep.sh [sweep.XXXXXX]" >&2
+    exit 2
+fi
 echo "Results in $run"
-exec > >(tee "$run/progress.log") 2>&1
+exec > >(tee -a "$run/progress.log") 2>&1
+out=build/cadence
 for tool in rc encounter; do command -v "$tool"; done
 for n in 0 4 16; do
+    if [ -s "$run/$n/$out/ccms_core.gds" ] &&
+       [ -s "$run/$n/$out/routed.enc" ] &&
+       grep -q 'Streamout is finished' "$run/$n/route.stdout"; then
+        echo "Reusing completed $n-entry layout"
+        continue
+    fi
     echo "Starting $n entries"
     mkdir -p "$run/$n/build/cadence"
     cd "$run/$n"
@@ -18,7 +32,6 @@ for n in 0 4 16; do
         sed -i -r "s/(parameter +FILTER_ENTRIES *= *)4/\\1$n/" "$f"
         grep -E "parameter +FILTER_ENTRIES *= *$n([^0-9]|$)" "$f"
     done
-    out=build/cadence
     rc -files cadence/synth.tcl -logfile "$out/rc.log" > rc.stdout 2>&1
     test -s "$out/ccms_core.v"
     test -s "$out/ccms_core.sdc"
@@ -28,7 +41,7 @@ for n in 0 4 16; do
     encounter -nowin -init route.tcl -log "$out/route.log" > route.stdout 2>&1 || echo "Check $n route.stdout"
     if test -s "$out/ccms_core.gds"; then
         grep -E 'WNS|Violating Paths' "$out"/{setup,hold}/*.summary || true
-        tail -4 "$out"/{drc,connectivity}.rpt
+        tail -n 4 "$out"/{drc,connectivity}.rpt || echo "Check verification reports for $n"
     fi
 done
 
