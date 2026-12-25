@@ -15,9 +15,17 @@ The same seed and 400 accesses per core were used for each configuration. The sy
 The four-entry filter reduced peer snoops by 11.5% and the sixteen-entry filter by 24.2% on this workload.
 Snoop reduction across filter sizes (0, 2, 4, 8, 16) and five workloads, 5 seeds each: [sweep summary](results/sweep/summary.md) · [per-run data](results/sweep/filter_sweep.csv). Reproduce with `python3 scripts/filter_sweep.py`.
 
-## Pending-register implementation
+## Workload energy at 100 MHz
 
-The [size comparison](results/sweep/energy.md) uses workload-only counters. Run `bash cadence/sweep.sh` after configuring the libraries in the [Cadence guide](cadence/README.md). The batch uses separate directories for each size and a fresh Encounter session for each activity trace. Check the VCD annotation coverage in each power log before using the reported power.
+Bypass had the lowest estimated energy among the three sizes on both workloads. With 10% shared traffic, the 16-entry design reduced peer snoops by 43.5% and increased estimated workload energy by 25.04%. Encounter directly matched 5.40–6.15% of design objects to RTL VCD activity and propagated activity through the design. Treat the ranking as an estimate for these runs.
+
+| Entries | Cell area (µm²) | u_filter share | Average power (mW) | Cycles | Snoops | Skipped | Energy (nJ) | Energy vs 0 |
+|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| 0 | 11,476 | 0% | 1.411788 | 10,864 | 1,163 | 0 | 153.38 | 0% |
+| 4 | 13,231 | 8.90% | 1.632998 | 10,655 | 953 | 210 | 174.00 | +13.44% |
+| 16 | 15,720 | 23.34% | 1.847812 | 10,379 | 657 | 504 | 191.78 | +25.04% |
+
+[Baseline, power breakdown and six reports](results/sweep/energy.md) · [Run the sweep](cadence/sweep.sh)
 
 ## Nangate45 post-route results
 
@@ -31,6 +39,6 @@ All three designs met the 10 ns target at the typical corner. Encounter reported
 
 Filter share uses the mapped cell area of u_filter divided by the total mapped cell area. The retry register is in the top level. [Six workload runs, 1,000 operations per core](results/nangate45/simulation.txt)
 
-[Download the four-entry GDSII layout](results/nangate45/ccms_core.gds) and open the top cell `ccms_core`. Encounter merged the Nangate Open Cell Library cell layouts into this file. Copyright (C) 2004-2011, Nangate Inc. All rights reserved. [Library license](results/nangate45/Nangate-LICENSE.txt). The checked-in DEF contains the placement and routing. Timing uses the project I/O budgets with unspecified external input drivers and output loads. The reported checks cover Encounter geometry and connectivity. Independent LVS, foundry signoff, and post-layout energy measurements remain unverified.
+[Download the four-entry GDSII layout](results/nangate45/ccms_core.gds) and open the top cell `ccms_core`. Encounter merged the Nangate Open Cell Library cell layouts into this file. Copyright (C) 2004-2011, Nangate Inc. All rights reserved. [Library license](results/nangate45/Nangate-LICENSE.txt). The checked-in DEF contains the placement and routing. Timing uses the project I/O budgets with unspecified external input drivers and output loads. The reported checks cover Encounter geometry and connectivity. Independent LVS and foundry signoff remain unverified.
 
 [Cadence run instructions](cadence/README.md) · [Routed DEF and reports](results/nangate45/)

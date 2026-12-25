@@ -1,15 +1,42 @@
-# Energy comparison for the pending-register RTL
+# Post-route workload energy
 
-The counts below come from the [committed sweep](filter_sweep.csv), seed 1, 1,000 operations per core, 10% shared traffic and 16 private addresses per core. The RUN interval includes reset and ends before the final readback. The six Incisive RUN records match these counters. Dashes mark pending activity-based power and energy results.
+**Bypass had the lowest estimated energy on both workloads.** Neither tested filter size reached energy break-even. The estimates cover the routed ccms_core including both L1s, the controller and shared bus. External memory and processor cores are outside the power boundary.
+
+## 10% shared traffic
 
 | Entries | Cell area (µm²) | u_filter share | Average power (mW) | Cycles | Snoops | Skipped | Energy (nJ) | Energy vs 0 |
 |---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| 0 | 11,476 | 0% | — | 10,864 | 1,163 | 0 | — | — |
-| 4 | 13,231 | 8.90% | — | 10,655 | 953 | 210 | — | — |
-| 16 | 15,720 | 23.34% | — | 10,379 | 657 | 504 | — | — |
+| 0 | 11,476 | 0% | 1.411788 | 10,864 | 1,163 | 0 | 153.38 | 0% |
+| 4 | 13,231 | 8.90% | 1.632998 | 10,655 | 953 | 210 | 174.00 | +13.44% |
+| 16 | 15,720 | 23.34% | 1.847812 | 10,379 | 657 | 504 | 191.78 | +25.04% |
 
-At 10 ns per cycle, energy in nJ equals average power in mW × cycles × 0.01. At equal energy, average power can rise by 1.96% for four entries or 4.67% for sixteen entries relative to bypass. The lowest-energy size depends on measured power. The pending register and candidate selection are outside u_filter, so its hierarchy share excludes some filter overhead.
+At 16 entries, the controller sent 506 fewer snoops than bypass. Of these, 504 were filter skips and two were due to fewer accepted misses. The 4.46% cycle reduction coincided with a 30.88% increase in average power. For energy break-even, power could rise by only 4.67% at that cycle count. The four-entry design had a 1.96% power budget increase at break-even and used 15.67% more power.
 
-For the baseline mix, the corresponding (cycles, snoops, skipped) counts are (10,324, 1,378, 0), (10,162, 1,217, 159) and (10,005, 1,052, 324). Use the matching simulator's RUN line for each measured VCD if the Cadence stimulus differs.
+## Baseline mix
 
-The [bypass reports](physical/0/) show 4,840 mapped cells and no u_filter instance. Post-route setup and hold worst slacks were +6.335 ns and 0.000 ns at report precision, with zero violating paths. Encounter reported clean geometry and connectivity.
+| Entries | Cell area (µm²) | u_filter share | Average power (mW) | Cycles | Snoops | Skipped | Energy (nJ) | Energy vs 0 |
+|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| 0 | 11,476 | 0% | 1.433358 | 10,324 | 1,378 | 0 | 147.98 | 0% |
+| 4 | 13,231 | 8.90% | 1.653098 | 10,162 | 1,217 | 159 | 167.99 | +13.52% |
+| 16 | 15,720 | 23.34% | 1.863594 | 10,005 | 1,052 | 324 | 186.45 | +26.00% |
+
+## Power breakdown
+
+All powers are in mW. Each row links to its Encounter report.
+
+| Workload / entries | Internal | Switching | Leakage | Direct VCD coverage |
+|---|---:|---:|---:|---:|
+| [10% / 0](physical/0/shared10.power.rpt) | 0.702652 | 0.311133 | 0.398003 | 5.62% |
+| [10% / 4](physical/4/shared10.power.rpt) | 0.796910 | 0.355530 | 0.480557 | 6.15% |
+| [10% / 16](physical/16/shared10.power.rpt) | 0.892798 | 0.404750 | 0.550264 | 5.40% |
+| [Baseline / 0](physical/0/baseline.power.rpt) | 0.716918 | 0.318555 | 0.397885 | 5.62% |
+| [Baseline / 4](physical/4/baseline.power.rpt) | 0.810974 | 0.361543 | 0.480581 | 6.15% |
+| [Baseline / 16](physical/16/baseline.power.rpt) | 0.905512 | 0.407390 | 0.550691 | 5.40% |
+
+## Method and limits
+
+Incisive ran 1,000 operations per core with seed 1. The mixed workload used +shared=10 +ws=16. The baseline omitted +shared. Each VCD covered time zero through the RUN timestamp, including reset and excluding the final readback. All six simulations passed. [Counters](../nangate45/simulation.txt)
+
+Encounter 13.10 restored each routed checkpoint, extracted RC and read the RTL VCD at tb_system/dut for the typical 1.1 V view. Direct annotation covered 5.40–6.15% of design objects. Encounter propagated activity and reported zero instances without activity. The low direct coverage limits confidence in the absolute power and relative ranking. A routed gate-level activity trace would provide a stronger cross-check.
+
+Energy (nJ) = total average power (mW) × RUN cycles × 0.01 at 10 ns per cycle. Percent changes use unrounded energy relative to bypass for the same workload. The area share counts only the u_filter hierarchy. Candidate selection and retry storage sit in the top level. These results cover three sizes and one seed per workload.

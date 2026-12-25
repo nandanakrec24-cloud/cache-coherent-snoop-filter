@@ -1,0 +1,95 @@
+*----------------------------------------------------------------------------------------
+*	Encounter 13.10-p003_1 (32bit) 04/17/2013 15:43 (Linux 2.6)
+*
+*
+* 	Date & Time:	2026-Dec-25 15:32:23 (2026-Dec-25 09:32:23 GMT)
+*
+*----------------------------------------------------------------------------------------
+*
+*	Design: ccms_core
+*
+*	Liberty Libraries used:
+*	        lib/NangateOpenCellLibrary_typical.lib
+*
+*	Power Domain used:
+*		Rail:        VDD 	Voltage:        1.1
+*
+*       Power View : typical
+*
+*       User-Defined Activity : N.A.
+*
+*	Switching Activity File used:
+*	        build/cadence/baseline.vcd
+*			Vcd Window used(Start Time, Stop Time):(0, 103240)
+*                     Vcd Scale Factor: 1
+**                    Design annotation coverage: 715/12713 = 5.62416%
+*
+*       Hierarchical Global Activity: N.A.
+*
+*       Global Activity: N.A.
+*
+*       Sequential Element Activity: N.A.
+*
+*       Primary Input Activity: N.A.
+*
+*       Default icg ratio: N.A.
+*
+*       Global Comb ClockGate Ratio: N.A.
+*
+*	Power Units = 1mW
+*
+*	Time Units = 1e-09 secs
+*
+*       report_power -outfile build/cadence/baseline.power.rpt
+*
+-----------------------------------------------------------------------------------------
+
+
+Total Power
+-----------------------------------------------------------------------------------------
+Total Internal Power:        0.71691824 	   50.0167%
+Total Switching Power:       0.31855483 	   22.2244%
+Total Leakage Power:         0.39788532 	   27.7590%
+Total Power:                 1.43335840
+-----------------------------------------------------------------------------------------
+
+
+Group                           Internal   Switching     Leakage       Total  Percentage
+                                Power      Power         Power         Power  (%)
+-----------------------------------------------------------------------------------------
+Sequential                        0.5337     0.02155      0.1049      0.6601       46.05
+Macro                                  0           0           0           0           0
+IO                                     0           0           0           0           0
+Combinational                     0.1277     0.08429      0.2914      0.5034       35.12
+Clock (Combinational)            0.05552      0.2127    0.001597      0.2698       18.83
+Clock (Sequential)                     0           0           0           0           0
+-----------------------------------------------------------------------------------------
+Total                             0.7169      0.3186      0.3979       1.433         100
+-----------------------------------------------------------------------------------------
+
+
+Rail                  Voltage   Internal   Switching     Leakage       Total  Percentage
+                                Power      Power         Power         Power  (%)
+-----------------------------------------------------------------------------------------
+VDD                       1.1     0.7169      0.3186      0.3979       1.433         100
+
+
+Clock                           Internal   Switching     Leakage       Total  Percentage
+                                Power      Power         Power         Power  (%)
+-----------------------------------------------------------------------------------------
+clk                              0.05552      0.2127    0.001597      0.2698       18.83
+-----------------------------------------------------------------------------------------
+Total (excluding duplicates)     0.05552      0.2127    0.001597      0.2698       18.83
+-----------------------------------------------------------------------------------------
+
+
+-----------------------------------------------------------------------------------------
+*	Power Distribution Summary:
+* 		Highest Average Power:     u_ctrl/FE_PHC130_n_40 (BUF_X32): 	  0.005846
+* 		Highest Leakage Power: u_l1_1/FE_PHC100_c_hit_14908 (BUF_X32): 	 0.0007569
+* 		Total Cap: 	5.0643e-11 F
+* 		Total instances in design: 11417
+* 		Total instances in design with no power:     0
+*          Total instances in design with no activity:     0
+* 		Total Fillers and Decap:     0
+-----------------------------------------------------------------------------------------
