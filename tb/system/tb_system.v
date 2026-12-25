@@ -240,7 +240,10 @@ module tb_system;
     initial begin
         if ($value$plusargs("ops=%d", ops))   ;
         if ($value$plusargs("seed=%d", seed)) ;
-        if ($value$plusargs("shared=%d", shared_pct)) ;
+        if ($value$plusargs("shared=%d", shared_pct) && shared_pct < 0) begin
+            $display("FAIL: +shared must be 0..100");
+            $finish;
+        end
         if ($value$plusargs("ws=%d", ws)) ;
         if (shared_pct > 100 || ws < 1 || ws > 64) begin
             $display("FAIL: +shared must be 0..100 and +ws 1..64"); $finish;

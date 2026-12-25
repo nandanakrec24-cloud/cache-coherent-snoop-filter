@@ -16,7 +16,11 @@ The four-entry filter reduced peer snoops by 11.5% and the sixteen-entry filter 
 
 Snoop reduction across filter sizes (0, 2, 4, 8, 16) and five workloads, 5 seeds each: [sweep summary](results/sweep/summary.md) · [per-run data](results/sweep/filter_sweep.csv). Reproduce with `python3 scripts/filter_sweep.py`.
 
-## Four-entry physical implementation
+## Pending-register implementation
+
+The [size comparison](results/sweep/energy.md) uses workload-only counters. Run `bash cadence/sweep.sh` after configuring the libraries in the [Cadence guide](cadence/README.md). The batch uses separate directories for each size and a fresh Encounter session for each activity trace. Check the VCD annotation coverage in each power log before using the reported power.
+
+## Historical four-entry physical implementation (before retry logic)
 
 | Metric | Result |
 |---|---:|
@@ -28,6 +32,6 @@ Snoop reduction across filter sizes (0, 2, 4, 8, 16) and five workloads, 5 seeds
 | Encounter geometry violations | 0 |
 | Encounter connectivity problems | 0 |
 
-[Download the final GDSII layout](results/nangate45/ccms_core.gds) and open the top cell `ccms_core`. Encounter merged the Nangate Open Cell Library cell layouts into this file. Copyright (C) 2004-2011, Nangate Inc. All rights reserved. [Library license](results/nangate45/Nangate-LICENSE.txt). The checked-in DEF contains the placement and routing. Timing uses the project I/O budgets with unspecified external input drivers and output loads. The reported checks cover Encounter geometry and connectivity. Independent LVS, foundry signoff, and post-layout energy measurements remain unverified.
+[Download the historical GDSII layout](results/nangate45/ccms_core.gds) and open the top cell `ccms_core`. Encounter merged the Nangate Open Cell Library cell layouts into this file. Copyright (C) 2004-2011, Nangate Inc. All rights reserved. [Library license](results/nangate45/Nangate-LICENSE.txt). The checked-in DEF contains the placement and routing. Timing uses the project I/O budgets with unspecified external input drivers and output loads. The reported checks cover Encounter geometry and connectivity. Independent LVS, foundry signoff, and post-layout energy measurements remain unverified.
 
 [Cadence run instructions](cadence/README.md) · [Routed DEF and reports](results/nangate45/)
