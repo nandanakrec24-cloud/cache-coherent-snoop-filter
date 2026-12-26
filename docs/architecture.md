@@ -1,10 +1,10 @@
 # Architecture Overview
 
-## Intended top-level path
+## Top-level path
 
 `core0 request` / `core1 request` → private L1 cache controllers → coherence controller / snoop filter → serialized shared bus → backing memory.
 
-This is a planned architecture, not a statement that all blocks are already implemented.
+All blocks are implemented and connected in `rtl/top/ccms_core.v`.
 
 ## Baseline parameters
 

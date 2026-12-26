@@ -1,32 +1,84 @@
-# Verification Plan
+# Verification Plan and Status
 
-## Unit tests — snoop filter
+Every block is tested on its own, then together, then as the full two-core chip under random traffic. All tests below were run with Icarus Verilog 12.0 on commit `9196f19` and pass.
 
-- Empty filter lookup misses.
-- Insert then lookup hits.
-- Unrelated address misses.
-- Remove makes a previously stored address miss.
-- Duplicate insertion does not duplicate state.
-- Fill all entries and exercise replacement.
-- Clear all entries.
-- `FILTER_ENTRIES=0` always misses and always requires snoop.
-- Reset clears all valid bits.
+| Level | Testbench | Block(s) under test | Filter sizes | Result |
+|---|---|---|---|---|
+| Unit | `tb/unit/tb_l1_cache.v` | `l1_cache` | — | PASS |
+| Unit | `tb/unit/tb_mesi_controller.v` | `mesi_controller` | — | PASS |
+| Unit | `tb/unit/tb_snoop_filter.v` | `snoop_filter` | 0, 4, 16 | PASS |
+| Unit | `tb/unit/tb_shared_bus.v` | `shared_bus` | — | PASS |
+| Unit | `tb/unit/tb_main_memory_model.v` | `main_memory_model` | — | PASS |
+| Integration | `tb/integration/tb_mesi_l1_integration.v` | controller + filter + two L1s | 4 | PASS |
+| System | `tb/system/tb_system.v` | `ccms_core` + `main_memory_model` | 0, 4, 16 | PASS |
+| Sweep | `scripts/filter_sweep.py` | `tb_system`, 5 workloads × 5 sizes × 5 seeds | 0, 2, 4, 8, 16 | 125 / 125 PASS |
 
-## Integration tests — current bench coverage
+Commands: [unit](../tb/unit/README.md), [integration](../tb/integration/README.md), [system](../tb/system/README.md). `bash cadence/simulate.sh` runs the system test at 0, 4 and 16 entries; `python3 scripts/filter_sweep.py` runs the full sweep.
 
-- Core-visible reads, clean sharing, and upgrade invalidation.
-- UPGRADE contract: verify the L1 raises `MISS_UPGRADE` for an accepted write hit in S, retains the requester S line through the peer snoop until fill, the peer is invalidated, and no memory read is issued for the retained line.
-- READ of peer M with delayed dirty-data write acceptance before requester fill.
-- Dirty victim writeback under backpressure while the other core requests that victim address.
-- Simultaneous different-line requests; verify fixed cache-0 priority, both responses, and per-core data.
-- Snoop-filter hit on a known absent address.
+## Unit tests
 
-The integration bench directly instantiates `mesi_controller`, `snoop_filter`, and two `l1_cache` modules; its backing memory is inline testbench logic. The tracked L1 was recovered from repository history (commit `ec6b950`). The previous external `/tmp/l1_cache.v` files were absent when this revision was prepared, so identity with the source used in the earlier reported run remains unknown. There is no standalone shared-bus or main-memory module in the integration run; those blocks remain unverified. See [the integration README](../tb/integration/README.md) for reproducible commands.
+### `l1_cache`
+18 directed checks: reset, read and write misses (READ, RDX), silent E→M, UPGRADE from S, dirty-victim writeback, snoops on M / absent lines, invalidation during a waiting UPGRADE, core stall during a snoop, delayed `wb_ack`, snoop during writeback, and the eviction report (`evict_valid`) for clean, dirty, empty and surviving-UPGRADE cases. Full list in the [unit README](../tb/unit/README.md).
 
-The controller unit test passed with checks for read-request backpressure, M-to-S dirty-write backpressure, stable memory request payloads, and exactly-once write/fill behavior. The snoop-filter unit test passed with `FILTER_ENTRIES=0`, `4`, and `16`.
+### `mesi_controller`
+- Filter hit on READ skips the snoop; memory supplies the data; the line is granted E.
+- Accepted miss removes the address from the filter.
+- Memory read request stays valid and stable under backpressure and is accepted exactly once.
+- RDX snoops a peer in M, forwards its latest data and grants M.
+- READ of a peer in M invalidates it, writes the dirty data once, then fills S.
+- Clean peer READ is not invalidated, fills S from memory, and writes nothing.
+- Dirty writeback is forwarded and acknowledged only after acceptance.
+- A proven-absent insert event is passed through to the filter.
 
-Still planned: same-address adjacent-cycle requests, all coherence scenarios with `FILTER_ENTRIES=0` and other capacities, standalone shared-bus and main-memory verification.
+### `snoop_filter`
+- Empty filter lookup misses; insert then lookup hits; unrelated address misses.
+- Remove makes a stored address miss; duplicate insertion does not duplicate state.
+- Fill all entries and exercise round-robin replacement; clear all; reset clears all valid bits.
+- `FILTER_ENTRIES=0` always misses and always requires a snoop.
 
-## Evidence
+### `shared_bus`
+- Reset leaves the bus idle.
+- WRITE held under memory backpressure, then accepted.
+- READ request acceptance.
+- A pending READ blocks a new request.
+- READ response forwarded to the controller.
+- Next request accepted after the response.
 
-Record simulator version, command, pass/fail result, and commit hash in PR notes. Do not record a test as passing until it has actually run.
+### `main_memory_model`
+- Reset and idle; read of initialised contents.
+- Write, then read back; a second location.
+- Read response arrives later (within 10 cycles) as a one-cycle pulse.
+- Reset does not clear memory contents.
+
+## Integration test
+
+`tb_mesi_l1_integration` connects the real controller, filter and two L1s with inline backing memory. It covers clean sharing, UPGRADE with the requester's S copy retained and no memory read, reading a peer's M line with delayed write acceptance, dirty-victim writeback under backpressure while the other core reads that address, simultaneous different-line requests (cache 0 priority), and a filter hit on a known-absent address.
+
+## System test
+
+`tb_system` runs the full `ccms_core` (two L1s, controller, filter with its insertion logic, shared bus) against `main_memory_model`, with two independent random core drivers issuing requests at the same time.
+
+- **Reference model:** every read returns the address's current value.
+- **Final sweep:** both cores read every address; each must match the reference.
+- **Filter invariant:** every cycle, each valid filter entry is checked against both caches' tag arrays; an entry naming a resident line fails the test.
+- **Timeouts:** any request or response stuck for 200 cycles fails the test.
+
+Results at seed 1, 400 accesses per core (`cadence/simulate.sh`):
+
+| Filter entries | Result | Snoops | Skipped | Cycles |
+|---:|---|---:|---:|---:|
+| 0 | PASS | 620 | 0 | 4,788 |
+| 4 | PASS | 549 | 70 | 4,715 |
+| 16 | PASS | 470 | 149 | 4,639 |
+
+The sweep's snoop reduction for each workload and size is in [results/sweep/summary.md](../results/sweep/summary.md).
+
+## Coverage notes
+
+- Same-address requests from both cores in adjacent cycles are not a directed test, but they occur constantly in the system test: half the baseline traffic goes to a 4-address set both cores contend for.
+- Gate-level (post-synthesis netlist) simulation has not been run; all functional results are RTL.
+- Formal verification of the protocol has not been attempted.
+
+## Evidence rule
+
+Record simulator version, command, pass/fail result and commit hash for every reported result. Do not record a test as passing until it has actually run.
