@@ -1,7 +1,7 @@
 # MESI Controller — Protocol and Interface Notes
 
 **Owner:** P. Charan
-**Status:** Initial controller proposal; cross-module interface still requires team freeze.
+**Status:** Implemented, integrated in `rtl/top/ccms_core.v`, and verified (unit, integration and system tests pass; see [verification_plan.md](verification_plan.md)).
 
 ## Shared encodings
 
@@ -17,7 +17,7 @@ These encodings match `rtl/cache/l1_cache.v`:
 | RDX (read-for-ownership) miss | `01` |
 | UPGRADE miss | `10` |
 
-The initial memory interface uses a separate one-bit command: `0=READ`, `1=WRITE`. Talha must agree to this or update the shared interface contract before integration.
+The memory interface uses a separate one-bit command: `0=READ`, `1=WRITE`, as frozen in [interfaces.md](interfaces.md).
 
 ## Transaction rules
 
@@ -31,9 +31,9 @@ The initial memory interface uses a separate one-bit command: `0=READ`, `1=WRITE
 
 A filter hit means the address is known absent from both L1 caches. It is safe to skip a peer snoop only for READ/RDX when that invariant is trusted. UPGRADE does not use a negative-filter hit because the requester normally already holds a copy.
 
-The controller removes the requested address from the negative filter when it accepts a miss, before any fill/ownership grant. The controller does not invent insertion events: `known_absent_insert_valid/address` must only be asserted by integration logic after it proves both caches are absent and no fill or ownership grant is pending. The current L1 interface does not expose every clean-victim eviction, so the team must decide how safe insert events will be generated before claiming full filter optimization.
+The controller removes the requested address from the negative filter when it accepts a miss, before any fill/ownership grant. The controller does not invent insertion events: `known_absent_insert_valid/address` is driven by the top level (`ccms_core`). Each L1 reports every line it replaces on `evict_valid/evict_addr`, clean or dirty. The evicted address is inserted only in a cycle where the controller is idle, no filter removal is happening, and a probe of both L1s through their snoop lookup ports finds it absent. A candidate that cannot be probed that cycle waits in a one-entry pending register (`pend_valid/pend_addr`) and is retried on the next free cycle. The system testbench checks every cycle that no filter entry names a resident line.
 
-## Important integration assumptions to freeze
+## Integration assumptions (frozen and implemented)
 
 1. `mem_req_ready` accepts both read and write commands on the active clock edge.
 2. Writes complete on request acceptance and do not require `mem_resp_valid`; reads complete later with `mem_resp_valid` and `mem_resp_rdata`.
@@ -45,10 +45,10 @@ The controller removes the requested address from the negative filter when it ac
 
 ## Known scope limits
 
-- L1 RTL is included at `rtl/cache/l1_cache.v`, recovered from repository history. The earlier review environment's `/tmp/l1_cache.v` and `.bak` were not available in this checkout, so identity with that external source cannot be established here.
-- The integration bench uses an inline behavioral memory process. It does not instantiate a standalone shared-bus module or main-memory module; those standalone modules remain unverified.
-- The filter insertion source must be completed at integration because the submitted L1 interface does not report all clean line evictions.
-- Standalone testbench results must be run and recorded on the project machine; never claim a pass until the simulator prints `PASS`.
+- One active transaction at a time with fixed cache-0 priority; no round-robin arbitration.
+- Two cores only; the snoop path is point-to-point to the single peer.
+- The integration bench uses inline memory; the shared bus and memory model are covered by their own unit tests and by the system test (`tb_system`), which runs the full `ccms_core`.
+- All functional results are RTL simulation; gate-level simulation has not been run.
 
 ## MESI transition summary
 
@@ -83,4 +83,4 @@ This is a protocol summary, not a complete formal transition table for every pos
 - Exact compile and run commands.
 - Full PASS/FAIL output.
 - Commit SHA.
-- Explicit note that integration tests with the real L1, bus, memory, and filter remain outstanding until those modules are connected.
+- Never claim a pass until the simulator prints `PASS`.

@@ -8,7 +8,7 @@
 - One `snoop_filter` (`FILTER_ENTRIES=4`).
 - Two `l1_cache` instances, `c0` and `c1`.
 
-The testbench implements a simple synchronous backing-memory process inline. It does **not** instantiate a standalone `shared_bus` or `main_memory_model`; neither standalone module is present in this repository, and both remain unverified. Passing this test is not full-system verification.
+The testbench implements a simple synchronous backing-memory process inline instead of `shared_bus` and `main_memory_model`. Those modules have their own unit tests, and the full chip with all blocks is tested by [`tb/system`](../system/README.md).
 
 The test instantiates the tracked implementation at `rtl/cache/l1_cache.v`. Its implementation was recovered from repository commit `ec6b950`, with interface comments added for the UPGRADE presence contract. The previously referenced `/tmp/l1_cache.v` and `/tmp/l1_cache.v.bak` were absent in the checkout used for this update, so their identity with the tracked source and the earlier integration run cannot be determined. The integration command below uses only repository files.
 
@@ -58,4 +58,4 @@ iverilog -g2012 -I rtl/common \
 vvp /tmp/tb_mesi_l1_integration.vvp
 ```
 
-The unit testbench VCD files are written under `/tmp`; compiled simulations also use `/tmp`. The standalone bus and memory implementations still need their own tests and a top-level integration before making full-system claims. A clean checkout can use the same commands because the L1 source is tracked.
+The unit testbench VCD files are written under `/tmp`; compiled simulations also use `/tmp`. A clean checkout can use the same commands because all sources are tracked. For the full-chip test, see [`tb/system`](../system/README.md).

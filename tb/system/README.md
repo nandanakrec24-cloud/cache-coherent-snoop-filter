@@ -59,4 +59,13 @@ Change `FILTER_ENTRIES` to 0 or 16 for the other sizes.
 | 4 | PASS | 620 | 620 | 0 | 470 | 230 | 392 | 4788 |
 | 16 | PASS | 620 | 620 | 0 | 470 | 230 | 392 | 4788 |
 
-These results were recorded with the insert hook tied low. For the current RTL, run bash cadence/simulate.sh from the project root and use its newly generated logs.
+These results were recorded with the insert hook tied low.
+
+## Current results (insertion enabled, seed 1, 400 ops/core)
+| Filter entries | Result | Misses | Snoops | Skipped | Cycles |
+|---:|---|---:|---:|---:|---:|
+| 0 | PASS | 620 | 620 | 0 | 4788 |
+| 4 | PASS | 619 | 549 | 70 | 4715 |
+| 16 | PASS | 619 | 470 | 149 | 4639 |
+
+Reproduce with `bash cadence/simulate.sh` from the project root. The full sweep is in `results/sweep/summary.md`.

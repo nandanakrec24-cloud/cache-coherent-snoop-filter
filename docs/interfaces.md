@@ -56,14 +56,10 @@ Private direct-mapped cache, one per core. Details: `rtl/cache/README.md`.
 
 Controller rules: for an UPGRADE whose copy was invalidated in the meantime, supply the line as for RDX. Never assert `snoop_valid` and `fill_valid` to the same cache in the same cycle.
 
-## Planned interfaces — not yet frozen
+## Other modules
 
-- `mesi_controller`: request arbitration, snoop decisions, ownership transfers, filter update events.
-- `shared_bus`: serialized command/address/data path.
-- `main_memory_model`: request/ready/response interface.
-- `ccms_top`: connects two caches, controller, bus, memory, and filter.
-
-Do not code against these planned interfaces until the team freezes their port lists.
+- `mesi_controller`: ports and protocol rules in [mesi.md](mesi.md).
+- `ccms_core` (top level): connects two caches, the controller, the bus, the memory interface and the filter, and generates filter insert events (see [mesi.md](mesi.md), Snoop-filter invariant).
 
 ## `shared_bus` — frozen interface
 

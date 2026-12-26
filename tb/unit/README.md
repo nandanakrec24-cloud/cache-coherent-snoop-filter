@@ -6,6 +6,9 @@ Each block is tested on its own here before integration.
 |---|---|---|
 | `tb_snoop_filter.v` | `rtl/coherence/snoop_filter.v` | Pranshu |
 | `tb_l1_cache.v` | `rtl/cache/l1_cache.v` | Nandana |
+| `tb_mesi_controller.v` | `rtl/coherence/mesi_controller.v` | Charan |
+| `tb_shared_bus.v` | `rtl/interconnect/shared_bus.v` | Talha |
+| `tb_main_memory_model.v` | `rtl/memory/main_memory_model.v` | Talha |
 
 ## How to run (Icarus Verilog)
 
@@ -22,6 +25,18 @@ vvp build/tb_l1_cache.vvp
 iverilog -g2005 -P tb_snoop_filter.FILTER_ENTRIES=4 \
   -o build/tb_snoop_filter.vvp tb/unit/tb_snoop_filter.v rtl/coherence/snoop_filter.v
 vvp build/tb_snoop_filter.vvp
+
+# MESI controller
+iverilog -g2012 -I rtl/common -o build/tb_mesi_controller.vvp tb/unit/tb_mesi_controller.v rtl/coherence/mesi_controller.v
+vvp build/tb_mesi_controller.vvp
+
+# Shared bus
+iverilog -g2012 -I rtl/common -o build/tb_shared_bus.vvp tb/unit/tb_shared_bus.v rtl/interconnect/shared_bus.v
+vvp build/tb_shared_bus.vvp
+
+# Main memory model
+iverilog -g2012 -I rtl/common -o build/tb_main_memory_model.vvp tb/unit/tb_main_memory_model.v rtl/memory/main_memory_model.v
+vvp build/tb_main_memory_model.vvp
 ```
 
 A passing run prints `PASS: ...`. A failing run prints each `FAIL` line and exits with an error.
